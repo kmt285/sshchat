@@ -1,0 +1,2056 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#121614">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src wss://cmdsshchat.onrender.com; base-uri 'none'; form-action 'none';">
+<title>SCHAT // Web Shell</title>
+<link id="appFavicon" rel="icon" type="image/png" sizes="256x256">
+<style>
+  :root {
+    color-scheme: dark;
+    --bg-main: #060907;
+    --bg-topbar: #121614;
+    --bg-input: #111513;
+    --border: #252E2A;
+    --green: #00FF66;
+    --green-dark: #052E16;
+    --yellow: #FACC15;
+    --yellow-text: #FEF9C3;
+    --amber: #F59E0B;
+    --cyan: #38BDF8;
+    --pink: #F472B6;
+    --pink-text: #FCE7F3;
+    --red: #EF4444;
+    --text: #F1F5F9;
+    --muted: #84928B;
+    --sys: #94A3B8;
+    --font: 'Cascadia Code', 'Consolas', 'Pyidaungsu', 'Myanmar Text', monospace;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    height: 100%;
+    background: var(--bg-main);
+    color: var(--text);
+    font-family: var(--font);
+    font-size: 14px;
+    line-height: 1.6;
+    overflow: hidden;
+    -webkit-font-smoothing: antialiased;
+    overscroll-behavior: none;
+  }
+
+  .app {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    height: 100dvh;
+    width: 100%;
+    background: var(--bg-main);
+  }
+
+  /* ================= TOP BAR ================= */
+  .header {
+    background: var(--bg-topbar);
+    border-bottom: 1px solid var(--border);
+    padding: calc(10px + env(safe-area-inset-top, 0px)) 18px 10px;
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    flex-shrink: 0;
+    user-select: none;
+  }
+
+  .brand-box {
+    padding-right: 16px;
+    border-right: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+
+  .brand-ascii {
+    color: var(--green);
+    font-weight: 800;
+    font-size: 11px;
+    line-height: 1.15;
+    white-space: pre;
+    letter-spacing: 0.4px;
+  }
+
+  .telemetry {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+    flex: 1;
+  }
+
+  .meta-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px 10px;
+    font-size: 12.5px;
+  }
+
+  .badge {
+    background: var(--green);
+    color: var(--green-dark);
+    font-weight: 800;
+    padding: 1px 7px;
+    border-radius: 0;
+    font-size: 11px;
+    letter-spacing: 0.4px;
+    white-space: nowrap;
+  }
+
+  .ram-tag {
+    border: 1px solid var(--border);
+    color: var(--muted);
+    font-size: 10.5px;
+    padding: 0 5px;
+    letter-spacing: 0.4px;
+    white-space: nowrap;
+  }
+
+  .ok-pill {
+    color: var(--green);
+    font-weight: 700;
+    white-space: nowrap;
+  }
+
+  .ok-pill.offline {
+    color: var(--amber);
+  }
+
+  .ok-pill.closed {
+    color: var(--red);
+  }
+
+  .meta-key {
+    color: var(--muted);
+  }
+
+  .meta-val {
+    color: var(--text);
+    font-weight: 700;
+  }
+
+  .cmd-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    font-size: 12px;
+  }
+
+  .cmd-chip {
+    background: none;
+    border: none;
+    padding: 2px 0;
+    font-family: var(--font);
+    font-size: 12px;
+    color: var(--muted);
+    cursor: pointer;
+    white-space: nowrap;
+    transition: color 0.12s;
+  }
+
+  .cmd-chip:hover,
+  .cmd-chip:active {
+    color: var(--green);
+  }
+
+  /* ================= CHAT STREAM AREA ================= */
+  .stream {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    padding: 14px 18px;
+  }
+
+  .stream::-webkit-scrollbar {
+    width: 6px;
+  }
+
+  .stream::-webkit-scrollbar-track {
+    background: var(--bg-main);
+  }
+
+  .stream::-webkit-scrollbar-thumb {
+    background: #222C27;
+    border-radius: 3px;
+  }
+
+  .stream::-webkit-scrollbar-thumb:hover {
+    background: #33423B;
+  }
+
+  .row {
+    display: flex;
+    align-items: flex-start;
+  }
+
+  .row.gap-top {
+    margin-top: 10px;
+  }
+
+  .gutter {
+    width: 152px;
+    flex-shrink: 0;
+    display: flex;
+    justify-content: space-between;
+    padding-right: 12px;
+    user-select: none;
+  }
+
+  .ts {
+    color: #52615A;
+    font-size: 12.5px;
+    flex-shrink: 0;
+  }
+
+  .sender {
+    font-weight: 700;
+    max-width: 100px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    text-align: right;
+  }
+
+  .sender.self   { color: var(--green); }
+  .sender.peer   { color: var(--cyan); cursor: pointer; }
+  .sender.peer:hover { text-decoration: underline; }
+  .sender.dm-out { color: var(--yellow); cursor: pointer; }
+  .sender.dm-out:hover { text-decoration: underline; }
+  .sender.dm-in  { color: var(--pink); cursor: pointer; }
+  .sender.dm-in:hover { text-decoration: underline; }
+
+  .rail {
+    color: #23382D;
+    padding-right: 12px;
+    user-select: none;
+    flex-shrink: 0;
+  }
+
+  .rail.dm-out { color: #854D0E; }
+  .rail.dm-in  { color: #9D174D; }
+
+  .msg {
+    flex: 1;
+    min-width: 0;
+    color: var(--text);
+    white-space: pre-wrap;
+    word-break: break-word;
+    line-height: 1.75;
+  }
+
+  .msg.dm-out  { color: var(--yellow-text); }
+  .msg.dm-in   { color: var(--pink-text); }
+  .msg.history { color: #94A3B8; }
+
+  .msg.err {
+    color: var(--red);
+    font-weight: 700;
+  }
+
+  .sys-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    margin-top: 6px;
+    color: var(--sys);
+    font-size: 13px;
+    line-height: 1.65;
+  }
+
+  .sys-row.err {
+    color: var(--red);
+    font-weight: 700;
+  }
+
+  .sys-row.warn {
+    color: var(--amber);
+  }
+
+  .sys-row.accent {
+    color: var(--green);
+    font-weight: 700;
+  }
+
+  .sys-text {
+    flex: 1;
+    min-width: 0;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+
+  .sys-dot {
+    color: var(--green);
+    font-weight: 700;
+    flex-shrink: 0;
+  }
+
+  .sys-row.err .sys-dot { color: var(--red); }
+  .sys-row.warn .sys-dot { color: var(--amber); }
+
+  .help-box {
+    margin: 10px 0 6px 52px;
+    padding: 10px 14px;
+    border-left: 2px solid var(--green);
+    background: rgba(0, 255, 102, 0.04);
+  }
+
+  .help-title {
+    color: var(--text);
+    font-weight: 700;
+    margin-bottom: 5px;
+  }
+
+  .help-list {
+    list-style: none;
+  }
+
+  .help-list li {
+    padding: 2px 0;
+    font-size: 13px;
+    color: var(--sys);
+    word-break: break-word;
+  }
+
+  .help-cmd {
+    display: inline-block;
+    min-width: 175px;
+    color: var(--cyan);
+    font-weight: 700;
+  }
+
+  /* ================= BOTTOM INPUT BOX ================= */
+  .prompt-bar {
+    background: var(--bg-input);
+    border-top: 1px solid var(--border);
+    padding: 10px 18px calc(10px + env(safe-area-inset-bottom, 0px));
+    min-height: 58px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+
+  .prompt-prefix {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+    max-width: 55%;
+  }
+
+  .prompt-label {
+    color: var(--green);
+    font-weight: 700;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    user-select: none;
+    line-height: 38px;
+  }
+
+  .dm-pill {
+    color: var(--yellow);
+    background: rgba(250, 204, 21, 0.12);
+    border: 1px solid rgba(250, 204, 21, 0.38);
+    font-weight: 800;
+    padding: 1px 8px;
+    border-radius: 4px;
+    line-height: 26px;
+    white-space: nowrap;
+    user-select: none;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+
+  .prompt-input-wrap {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .prompt-input {
+    flex: 1;
+    min-width: 0;
+    height: 38px;
+    line-height: 38px;
+    padding: 0 2px;
+    background: transparent;
+    border: none;
+    outline: none;
+    color: var(--text);
+    font-family: var(--font);
+    font-size: 14.5px;
+    caret-color: var(--green);
+  }
+
+  .prompt-input::placeholder {
+    color: #46544D;
+  }
+
+  .prompt-input.typing-dm {
+    color: var(--yellow);
+    font-weight: 700;
+  }
+
+  .mini-btn {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    font-family: var(--font);
+    font-size: 11.5px;
+    font-weight: 700;
+    padding: 4px 8px;
+    cursor: pointer;
+    white-space: nowrap;
+    flex-shrink: 0;
+    user-select: none;
+    transition: border-color 0.12s, color 0.12s;
+  }
+
+  .mini-btn:hover,
+  .mini-btn:active {
+    border-color: var(--green);
+    color: var(--green);
+  }
+
+  .send-btn {
+    display: none;
+    border-color: rgba(0, 255, 102, 0.45);
+    color: var(--green);
+    padding: 6px 10px;
+    font-size: 13px;
+  }
+
+  @media (pointer: coarse) {
+    .send-btn {
+      display: inline-block;
+    }
+  }
+
+  @media (max-width: 680px) {
+    .brand-box { display: none; }
+    .header {
+      padding: calc(8px + env(safe-area-inset-top, 0px)) 12px 8px;
+    }
+    .meta-row { font-size: 11.5px; gap: 6px 8px; }
+    .cmd-bar {
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      scrollbar-width: none;
+      gap: 12px;
+      padding-bottom: 1px;
+    }
+    .cmd-bar::-webkit-scrollbar { display: none; }
+    .stream { padding: 10px 12px; }
+    .gutter { width: 118px; padding-right: 8px; }
+    .sender { max-width: 72px; font-size: 12.5px; }
+    .ts { font-size: 11.5px; }
+    .rail { padding-right: 8px; }
+    .help-box { margin-left: 12px; padding: 8px 10px; }
+    .help-cmd { min-width: 0; margin-right: 4px; }
+    .prompt-input { font-size: 16px; }
+    .send-btn { display: inline-block; }
+  }
+
+  @media (max-width: 480px) {
+    .prompt-bar {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 2px;
+      padding: 6px 12px calc(8px + env(safe-area-inset-bottom, 0px));
+      min-height: 0;
+    }
+    .prompt-prefix {
+      max-width: 100%;
+    }
+    .prompt-label {
+      font-size: 12px;
+      line-height: 22px;
+    }
+    .dm-pill {
+      font-size: 11.5px;
+      line-height: 20px;
+      padding: 0 6px;
+    }
+    .prompt-input {
+      height: 36px;
+      line-height: 36px;
+    }
+    .row {
+      flex-wrap: wrap;
+    }
+    .gutter {
+      width: 100%;
+      justify-content: flex-start;
+      gap: 8px;
+      padding-right: 0;
+      margin-bottom: 1px;
+    }
+    .gutter:empty {
+      display: none;
+    }
+    .sender {
+      max-width: none;
+      text-align: left;
+    }
+    .rail {
+      padding-right: 8px;
+    }
+    .msg {
+      font-size: 14px;
+    }
+  }
+</style>
+</head>
+<body>
+<div class="app" id="appRoot">
+  <div class="header">
+    <div class="brand-box">
+      <div class="brand-ascii">█▀▀ █▀▀ █ █ ▄▀█ ▀█▀
+▀▀█ █   █▀█ █▀█  █ 
+▀▀▀ ▀▀▀ ▀ ▀ ▀ ▀  ▀ </div>
+    </div>
+
+    <div class="telemetry">
+      <div class="meta-row">
+        <span class="badge" id="verBadge">SCHAT v4.5.0</span>
+        <span class="ram-tag">RAM-ONLY</span>
+        <span class="ok-pill offline" id="connPill">● STANDBY</span>
+        <span><span class="meta-key">PING</span> <span class="meta-val" id="pingVal">--</span></span>
+        <span><span class="meta-key">SESSION ::</span> <span class="meta-val" id="sessionVal">login required</span></span>
+      </div>
+      <div class="cmd-bar">
+        <span class="meta-key">CMDS ::</span>
+        <button type="button" class="cmd-chip" data-quick="/help">/help</button>
+        <button type="button" class="cmd-chip" data-quick="/key">/key</button>
+        <button type="button" class="cmd-chip" data-quick="/users">/users</button>
+        <button type="button" class="cmd-chip" data-fill="@">@dm</button>
+        <button type="button" class="cmd-chip" data-fill="/whois ">/whois</button>
+        <button type="button" class="cmd-chip" data-fill="/join ">/join</button>
+        <button type="button" class="cmd-chip" data-quick="/cls">/cls</button>
+        <button type="button" class="cmd-chip" data-quick="/exit">/exit</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="stream" id="stream"></div>
+
+  <div class="prompt-bar">
+    <div class="prompt-prefix">
+      <span class="prompt-label" id="promptLabel">login as:~$</span>
+      <span class="dm-pill" id="dmPill" style="display:none;" title="Click or press Esc/Backspace to exit DM mode"></span>
+    </div>
+    <div class="prompt-input-wrap">
+      <input
+        type="text"
+        id="cmdInput"
+        class="prompt-input"
+        autocomplete="off"
+        autocapitalize="off"
+        autocorrect="off"
+        spellcheck="false"
+        enterkeyhint="send"
+        placeholder="username (or name@room)"
+        autofocus
+      />
+      <button type="button" class="mini-btn" id="togglePassBtn" style="display:none;" aria-label="Toggle secret visibility">show</button>
+      <button type="button" class="mini-btn send-btn" id="sendBtn" aria-label="Send">↵</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function() {
+  'use strict';
+
+  var APP_VERSION = 'v4.5.0';
+  var RELAY_URL = 'wss://cmdsshchat.onrender.com/';
+  var MAX_FRAME_BYTES = 15 * 1024;
+  var SHORT_KEY_WORDS = ['viper', 'ghost', 'cipher', 'shadow', 'raven', 'frost', 'matrix', 'cobalt', 'phantom', 'zero'];
+
+  var appRoot = document.getElementById('appRoot');
+  var streamEl = document.getElementById('stream');
+  var inputEl = document.getElementById('cmdInput');
+  var promptEl = document.getElementById('promptLabel');
+  var dmPillEl = document.getElementById('dmPill');
+  var sessionEl = document.getElementById('sessionVal');
+  var pingEl = document.getElementById('pingVal');
+  var connPillEl = document.getElementById('connPill');
+  var togglePassBtn = document.getElementById('togglePassBtn');
+  var sendBtn = document.getElementById('sendBtn');
+
+  var textEnc = typeof TextEncoder !== 'undefined' ? new TextEncoder() : null;
+  var textDec = typeof TextDecoder !== 'undefined' ? new TextDecoder() : null;
+  var finePointer = window.matchMedia ? window.matchMedia('(pointer: fine)').matches : true;
+
+  // ================= MEMORY-ONLY STATE (No localStorage / sessionStorage / cookies / IndexedDB) =================
+  var appState = 'login_user'; // login_user | login_secret | chat | closed_err | unsupported
+  var myName = '';
+  var mySecret = '';
+  var myRoomHash = '';
+  var aesKey = null;
+  var pendingSecret = '';
+  var pendingRoomHash = '';
+  var pendingAesKey = null;
+  var prefilledSecret = '';
+  var identity = null; // { supported, privateKey, pubB64, fp }
+
+  var ws = null;
+  var sessionGen = 0;
+  var connected = false;
+  var wasConnected = false;
+  var offlineNotified = false;
+  var manualExit = false;
+  var authFailed = false;
+  var latencyMs = 0;
+  var lastPingTs = 0;
+  var lastServerSeen = 0;
+  var lastServerTime = '';
+  var authWaitTimer = null;
+  var resumeTimer = null;
+  var pingTimer = null;
+  var reconnectTimer = null;
+  var reconnectAttempts = 0;
+  var recvQueue = Promise.resolve();
+  var unloaded = false;
+
+  var prevKind = '';
+  var prevSender = '';
+  var prevMinute = '';
+  var isComposing = false;
+  var sentHistory = [];
+  var histIdx = -1;
+  var dmTarget = '';
+  var forceScrollNext = false;
+
+  // ================= MULTI-SIZE CRISP ICON =================
+  (function applyTabIcon() {
+    try {
+      var sizes = [16, 20, 24, 30, 32, 36, 40, 48, 64, 128, 256];
+      var oldLinks = document.querySelectorAll('link[rel="icon"]');
+      for (var i = 0; i < oldLinks.length; i++) {
+        oldLinks[i].parentNode.removeChild(oldLinks[i]);
+      }
+
+      for (var j = 0; j < sizes.length; j++) {
+        var s = sizes[j];
+        var c = document.createElement('canvas');
+        c.width = s;
+        c.height = s;
+        var ctx = c.getContext('2d');
+        if (!ctx) break;
+
+        var pad = Math.round(s * 12 / 256);
+        var box = s - pad * 2;
+        var r = Math.round(box * 44 / 232);
+
+        ctx.fillStyle = '#121715';
+        ctx.beginPath();
+        if (ctx.roundRect) {
+          ctx.roundRect(pad, pad, box, box, r);
+        } else {
+          ctx.rect(pad, pad, box, box);
+        }
+        ctx.fill();
+
+        var lw = Math.max(2, Math.round(s * 22 / 256));
+        var half = (lw % 2 === 1) ? 0.5 : 0;
+        var yMid = Math.round(s * 0.5) + half;
+        var yOff = Math.round(s * 0.164);
+
+        ctx.beginPath();
+        ctx.moveTo(Math.round(s * 0.289) + half, yMid - yOff);
+        ctx.lineTo(Math.round(s * 0.484) + half, yMid);
+        ctx.lineTo(Math.round(s * 0.289) + half, yMid + yOff);
+        ctx.moveTo(Math.round(s * 0.531) + half, yMid + yOff);
+        ctx.lineTo(Math.round(s * 0.727) + half, yMid + yOff);
+        ctx.lineWidth = lw;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.strokeStyle = '#00FF66';
+        ctx.stroke();
+
+        var link = document.createElement('link');
+        link.rel = 'icon';
+        link.type = 'image/png';
+        link.sizes = s + 'x' + s;
+        link.href = c.toDataURL('image/png');
+        document.head.appendChild(link);
+      }
+    } catch (e) {}
+  })();
+
+  // ================= MOBILE VISUAL VIEWPORT (Soft Keyboard Fix) =================
+  if (window.visualViewport) {
+    var syncViewport = function() {
+      appRoot.style.height = Math.round(window.visualViewport.height) + 'px';
+      if (isNearBottom()) scrollBottom();
+    };
+    window.visualViewport.addEventListener('resize', syncViewport);
+  }
+
+  // ================= CRYPTO & ENCODING HELPERS =================
+  function bytesToBase64(bytes) {
+    var bin = '';
+    var chunk = 0x8000;
+    for (var i = 0; i < bytes.length; i += chunk) {
+      bin += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+    }
+    return btoa(bin);
+  }
+
+  function base64ToBytes(b64) {
+    var bin = atob(b64);
+    var out = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) {
+      out[i] = bin.charCodeAt(i);
+    }
+    return out;
+  }
+
+  function bytesToHex(bytes) {
+    var hex = '';
+    for (var i = 0; i < bytes.length; i++) {
+      hex += bytes[i].toString(16).padStart(2, '0');
+    }
+    return hex;
+  }
+
+  function randInt(max) {
+    var limit = Math.floor(0x100000000 / max) * max;
+    var buf = new Uint32Array(1);
+    do {
+      crypto.getRandomValues(buf);
+    } while (buf[0] >= limit);
+    return buf[0] % max;
+  }
+
+  function generateShortKey() {
+    var word = SHORT_KEY_WORDS[randInt(SHORT_KEY_WORDS.length)];
+    var num = randInt(900) + 100;
+    return word + '-' + num;
+  }
+
+  async function createEphemeralIdentity() {
+    try {
+      var kp = await crypto.subtle.generateKey({ name: 'Ed25519' }, false, ['sign', 'verify']);
+      var pubBytes = new Uint8Array(await crypto.subtle.exportKey('raw', kp.publicKey));
+      if (pubBytes.length === 32) {
+        var fpDigest = new Uint8Array(await crypto.subtle.digest('SHA-256', pubBytes));
+        return {
+          supported: true,
+          privateKey: kp.privateKey,
+          pubB64: bytesToBase64(pubBytes),
+          fp: bytesToBase64(fpDigest.subarray(0, 12))
+        };
+      }
+    } catch (e) {}
+
+    var fallback = crypto.getRandomValues(new Uint8Array(12));
+    return {
+      supported: false,
+      privateKey: null,
+      pubB64: '',
+      fp: bytesToBase64(fallback)
+    };
+  }
+
+  async function deriveChannel(secret) {
+    var s = (secret || '').trim() || 'general';
+    var roomDigest = new Uint8Array(await crypto.subtle.digest('SHA-256', textEnc.encode('schat-v2-room:' + s)));
+    var aesDigest = await crypto.subtle.digest('SHA-256', textEnc.encode('schat-v2-aes:' + s));
+    var keyObj = await crypto.subtle.importKey('raw', aesDigest, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']);
+    return {
+      roomHash: 'e2ee-' + bytesToHex(roomDigest.subarray(0, 12)),
+      aesKey: keyObj
+    };
+  }
+
+  async function encryptPayload(plain, key) {
+    var nonce = crypto.getRandomValues(new Uint8Array(12));
+    var sealedBuf = await crypto.subtle.encrypt(
+      { name: 'AES-GCM', iv: nonce, tagLength: 128 },
+      key,
+      textEnc.encode(plain)
+    );
+    var sealed = new Uint8Array(sealedBuf);
+    var combined = new Uint8Array(nonce.length + sealed.length);
+    combined.set(nonce, 0);
+    combined.set(sealed, nonce.length);
+    return 'ENC::' + bytesToBase64(combined);
+  }
+
+  async function decryptPayload(raw, key) {
+    if (typeof raw !== 'string') return { text: '[invalid payload]', ok: false };
+    if (!raw.startsWith('ENC::')) return { text: raw, ok: true };
+    var data;
+    try {
+      data = base64ToBytes(raw.slice(5));
+    } catch (e) {
+      return { text: '[corrupted ciphertext]', ok: false };
+    }
+    if (data.length < 12) {
+      return { text: '[invalid payload]', ok: false };
+    }
+    try {
+      var plainBuf = await crypto.subtle.decrypt(
+        { name: 'AES-GCM', iv: data.subarray(0, 12), tagLength: 128 },
+        key,
+        data.subarray(12)
+      );
+      return { text: textDec.decode(plainBuf), ok: true };
+    } catch (e) {
+      return { text: '[encrypted message - key mismatch]', ok: false };
+    }
+  }
+
+  // ================= UI HELPERS =================
+  function currentVis() {
+    return document.visibilityState === 'hidden' ? 'hidden' : 'visible';
+  }
+
+  function clearAuthTimer() {
+    if (authWaitTimer) {
+      clearTimeout(authWaitTimer);
+      authWaitTimer = null;
+    }
+  }
+
+  function clearResumeTimer() {
+    if (resumeTimer) {
+      clearTimeout(resumeTimer);
+      resumeTimer = null;
+    }
+  }
+
+  function nowHHMM() {
+    var d = new Date();
+    return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+  }
+
+  function formatTimestamp(iso) {
+    var d = iso ? new Date(iso) : new Date();
+    if (isNaN(d.getTime())) d = new Date();
+    return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+  }
+
+  function updateServerCursor(iso) {
+    if (!iso || typeof iso !== 'string') return;
+    var ms = Date.parse(iso);
+    if (isNaN(ms)) return;
+    if (!lastServerTime || ms > Date.parse(lastServerTime)) {
+      lastServerTime = iso;
+    }
+  }
+
+  function splitFirstToken(s) {
+    s = (s || '').trim();
+    var idx = s.search(/[ \t]/);
+    if (idx === -1) return [s, ''];
+    return [s.slice(0, idx), s.slice(idx + 1).trim()];
+  }
+
+  function isNearBottom() {
+    return (streamEl.scrollHeight - streamEl.scrollTop - streamEl.clientHeight) < 80;
+  }
+
+  function scrollBottom() {
+    streamEl.scrollTop = streamEl.scrollHeight;
+  }
+
+  function focusInput() {
+    if (finePointer) {
+      try { inputEl.focus(); } catch (e) {}
+    }
+  }
+
+  function updateHeader() {
+    if (appState === 'chat') {
+      var tag = myName + '@' + mySecret;
+      sessionEl.textContent = tag;
+      promptEl.textContent = tag + ':~$';
+      document.title = 'SCHAT // ' + tag;
+      togglePassBtn.style.display = 'none';
+      inputEl.type = 'text';
+      inputEl.placeholder = '';
+
+      if (connected) {
+        connPillEl.textContent = '● E2EE AES-256';
+        connPillEl.className = 'ok-pill';
+        pingEl.textContent = latencyMs > 0 ? (latencyMs + 'ms') : '...';
+      } else if (ws && ws.readyState === WebSocket.CONNECTING) {
+        connPillEl.textContent = wasConnected ? '● RECONNECTING...' : '● CONNECTING...';
+        connPillEl.className = 'ok-pill offline';
+        pingEl.textContent = '--';
+      } else if (ws && ws.readyState === WebSocket.OPEN && identity && identity.supported) {
+        connPillEl.textContent = '● VERIFYING...';
+        connPillEl.className = 'ok-pill offline';
+        pingEl.textContent = '--';
+      } else {
+        connPillEl.textContent = '● RECONNECTING...';
+        connPillEl.className = 'ok-pill offline';
+        pingEl.textContent = '--';
+      }
+      return;
+    }
+
+    dmTarget = '';
+    syncDMUI();
+    document.title = 'SCHAT // Web Shell';
+    pingEl.textContent = '--';
+
+    if (appState === 'login_user') {
+      sessionEl.textContent = 'login required';
+      promptEl.textContent = 'login as:~$';
+      connPillEl.textContent = '● STANDBY';
+      connPillEl.className = 'ok-pill offline';
+      inputEl.type = 'text';
+      inputEl.placeholder = 'username (or name@room)';
+      togglePassBtn.style.display = 'none';
+    } else if (appState === 'login_secret') {
+      sessionEl.textContent = myName + '@...';
+      promptEl.textContent = 'secret key:~$';
+      connPillEl.textContent = '● STANDBY';
+      connPillEl.className = 'ok-pill offline';
+      inputEl.type = 'password';
+      inputEl.placeholder = "secret key (or 'new')";
+      togglePassBtn.textContent = 'show';
+      togglePassBtn.style.display = 'inline-block';
+    } else if (appState === 'closed_err') {
+      sessionEl.textContent = 'CLOSED';
+      promptEl.textContent = 'press enter:~$';
+      connPillEl.textContent = '● CLOSED';
+      connPillEl.className = 'ok-pill closed';
+      inputEl.type = 'text';
+      inputEl.placeholder = 'Press Enter to login again';
+      togglePassBtn.style.display = 'none';
+    } else {
+      sessionEl.textContent = 'UNSUPPORTED';
+      promptEl.textContent = 'https required:~$';
+      connPillEl.textContent = '● NO CRYPTO';
+      connPillEl.className = 'ok-pill closed';
+      inputEl.disabled = true;
+      togglePassBtn.style.display = 'none';
+    }
+  }
+
+  function syncDMUI() {
+    if (appState === 'chat' && dmTarget) {
+      dmPillEl.textContent = '@' + dmTarget;
+      dmPillEl.style.display = 'inline-block';
+      inputEl.classList.remove('typing-dm');
+    } else {
+      dmPillEl.style.display = 'none';
+      dmPillEl.textContent = '';
+      if (appState === 'chat' && inputEl.value.startsWith('@')) {
+        inputEl.classList.add('typing-dm');
+      } else {
+        inputEl.classList.remove('typing-dm');
+      }
+    }
+  }
+
+  function setStickyDM(user) {
+    if (appState !== 'chat' || !user || user === myName) return;
+    dmTarget = user;
+    syncDMUI();
+    inputEl.focus();
+  }
+
+  function clearStickyDM() {
+    dmTarget = '';
+    syncDMUI();
+    inputEl.focus();
+  }
+
+  function clearStream() {
+    streamEl.textContent = '';
+    prevKind = '';
+    prevSender = '';
+    prevMinute = '';
+    forceScrollNext = false;
+  }
+
+  function appendSystem(minute, text, variant) {
+    var stick = isNearBottom() || forceScrollNext;
+    forceScrollNext = false;
+
+    var div = document.createElement('div');
+    div.className = 'sys-row' + (variant ? (' ' + variant) : '');
+    if (prevKind && prevKind !== 'system') {
+      div.style.marginTop = '12px';
+    }
+
+    var tsSpan = document.createElement('span');
+    tsSpan.className = 'ts';
+    tsSpan.textContent = minute || '';
+
+    var dotSpan = document.createElement('span');
+    dotSpan.className = 'sys-dot';
+    dotSpan.textContent = '›';
+
+    var textSpan = document.createElement('span');
+    textSpan.className = 'sys-text';
+    textSpan.textContent = text || '';
+
+    div.appendChild(tsSpan);
+    div.appendChild(dotSpan);
+    div.appendChild(textSpan);
+    streamEl.appendChild(div);
+
+    prevKind = 'system';
+    prevSender = '';
+    prevMinute = '';
+    if (stick) scrollBottom();
+  }
+
+  function appendHelp() {
+    var stick = isNearBottom() || forceScrollNext;
+    forceScrollNext = false;
+
+    var items = [
+      ['@<user> <text>', 'Sticky private DM (Yellow tag stays until Backspace or Esc)'],
+      ['/join <key|new>', 'Switch room or generate new secret key'],
+      ['/users', 'List online users in channel'],
+      ['/whois <user>', 'Verify user identity fingerprint'],
+      ['/nick <name>', 'Change your username'],
+      ['/key', 'Show shareable desktop command & web invite link'],
+      ['/cls or /clear', 'Clear your own screen (keeps DB history)'],
+      ['/wipe', 'Erase channel history from server DB (24h auto-TTL)'],
+      ['/exit', 'Disconnect and wipe keys from tab memory']
+    ];
+
+    var box = document.createElement('div');
+    box.className = 'help-box';
+
+    var title = document.createElement('div');
+    title.className = 'help-title';
+    title.textContent = 'Available Commands:';
+
+    var list = document.createElement('ul');
+    list.className = 'help-list';
+
+    for (var i = 0; i < items.length; i++) {
+      var li = document.createElement('li');
+      var bullet = document.createTextNode('• ');
+      var cmdSpan = document.createElement('span');
+      cmdSpan.className = 'help-cmd';
+      cmdSpan.textContent = items[i][0];
+      var desc = document.createTextNode(' — ' + items[i][1]);
+
+      li.appendChild(bullet);
+      li.appendChild(cmdSpan);
+      li.appendChild(desc);
+      list.appendChild(li);
+    }
+
+    box.appendChild(title);
+    box.appendChild(list);
+    streamEl.appendChild(box);
+    prevKind = 'help';
+    prevSender = '';
+    prevMinute = '';
+    if (stick) scrollBottom();
+  }
+
+  function appendMessage(ev) {
+    var isDM = ev.kind === 'dm';
+    var isSelf = (ev.sender === myName);
+    var isOutDM = isDM && isSelf;
+    var stick = isNearBottom() || isSelf;
+    var grouped = (!isDM && ev.kind === prevKind && ev.sender === prevSender && ev.minute === prevMinute);
+
+    var row = document.createElement('div');
+    row.className = 'row' + (!grouped && prevKind ? ' gap-top' : '');
+
+    var gutter = document.createElement('div');
+    gutter.className = 'gutter';
+
+    if (!grouped) {
+      var label = ev.sender || '';
+      var cls = isSelf ? 'self' : 'peer';
+      var peerTarget = !isSelf ? (ev.sender || '') : '';
+      if (isDM) {
+        if (isOutDM) {
+          cls = 'dm-out';
+          label = 'dm→' + (ev.target || '');
+          peerTarget = ev.target || '';
+        } else {
+          cls = 'dm-in';
+          label = 'dm←' + (ev.sender || '');
+          peerTarget = ev.sender || '';
+        }
+      }
+
+      var tsSpan = document.createElement('span');
+      tsSpan.className = 'ts';
+      tsSpan.textContent = ev.minute || '';
+
+      var senderSpan = document.createElement('span');
+      senderSpan.className = 'sender ' + cls;
+      senderSpan.textContent = label;
+      if (peerTarget) {
+        senderSpan.dataset.peer = peerTarget;
+        senderSpan.title = 'Tap to DM';
+      }
+
+      gutter.appendChild(tsSpan);
+      gutter.appendChild(senderSpan);
+    }
+
+    var rail = document.createElement('div');
+    rail.className = 'rail';
+    rail.textContent = '│';
+
+    var msg = document.createElement('div');
+    msg.className = 'msg';
+    if (isDM) {
+      rail.classList.add(isOutDM ? 'dm-out' : 'dm-in');
+      msg.classList.add(isOutDM ? 'dm-out' : 'dm-in');
+    } else if (ev.kind === 'history') {
+      msg.classList.add('history');
+    }
+    if (ev.isErr) {
+      msg.classList.add('err');
+    }
+    msg.textContent = ev.text || '';
+
+    row.appendChild(gutter);
+    row.appendChild(rail);
+    row.appendChild(msg);
+    streamEl.appendChild(row);
+
+    prevKind = ev.kind;
+    prevSender = isDM ? '' : (ev.sender || '');
+    prevMinute = isDM ? '' : (ev.minute || '');
+    if (stick) scrollBottom();
+  }
+
+  // ================= SESSION & NETWORK =================
+  function stopTimers() {
+    clearAuthTimer();
+    clearResumeTimer();
+    if (pingTimer) {
+      clearInterval(pingTimer);
+      pingTimer = null;
+    }
+    if (reconnectTimer) {
+      clearTimeout(reconnectTimer);
+      reconnectTimer = null;
+    }
+  }
+
+  function closeSocket(sendBye) {
+    if (!ws) return;
+    var old = ws;
+    ws = null;
+    old.onopen = null;
+    old.onmessage = null;
+    old.onerror = null;
+    old.onclose = null;
+    if (sendBye && old.readyState === WebSocket.OPEN) {
+      try { old.send(JSON.stringify({ type: 'bye' })); } catch (e) {}
+    }
+    try { old.close(1000, sendBye ? 'bye' : ''); } catch (e) {}
+  }
+
+ function wipeSecrets(sendBye) {
+    sessionGen++;
+    stopTimers();
+    closeSocket(sendBye);
+    connected = false;
+    wasConnected = false;
+    offlineNotified = false;
+    reconnectAttempts = 0;
+    latencyMs = 0;
+    lastPingTs = 0;
+    lastServerSeen = 0;
+    lastServerTime = '';
+    myName = '';
+    mySecret = '';
+    myRoomHash = '';
+    aesKey = null;
+    pendingSecret = '';
+    pendingRoomHash = '';
+    pendingAesKey = null;
+    prefilledSecret = '';
+    identity = null;
+    dmTarget = '';
+    sentHistory.length = 0;
+    histIdx = -1;
+    recvQueue = Promise.resolve();
+  }
+
+  function sendRelay(socket, obj) {
+    if (!socket || socket.readyState !== WebSocket.OPEN) return false;
+    var payload = JSON.stringify(obj);
+    if (textEnc.encode(payload).length > MAX_FRAME_BYTES) {
+      appendSystem(nowHHMM(), 'Message too large (max ~15KB encrypted).', 'err');
+      return false;
+    }
+    try {
+      socket.send(payload);
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function startPingLoop(socket, myGen) {
+    if (pingTimer) clearInterval(pingTimer);
+    lastServerSeen = performance.now();
+    lastPingTs = performance.now();
+    sendRelay(socket, { type: 'ping', vis: currentVis() });
+
+    pingTimer = setInterval(function() {
+      if (myGen !== sessionGen || socket !== ws || !connected) return;
+      if (socket.readyState !== WebSocket.OPEN) return;
+
+      var vis = currentVis();
+      var maxSilent = vis === 'hidden' ? 105000 : 48000;
+      if (!resumeTimer && lastServerSeen > 0 && (performance.now() - lastServerSeen) > maxSilent) {
+        try { socket.close(4000, 'timeout'); } catch (e) {}
+        return;
+      }
+
+      lastPingTs = performance.now();
+      sendRelay(socket, { type: 'ping', vis: vis });
+    }, 15000);
+  }
+
+  function onSessionReady(socket, myGen) {
+    if (myGen !== sessionGen || socket !== ws) return;
+    clearAuthTimer();
+    var reconnected = wasConnected;
+    connected = true;
+    wasConnected = true;
+    offlineNotified = false;
+    reconnectAttempts = 0;
+    updateHeader();
+    startPingLoop(socket, myGen);
+
+    if (reconnected) {
+      appendSystem(nowHHMM(), 'Reconnected to ' + mySecret + ' (AES-256-GCM).');
+    } else {
+      appendSystem(nowHHMM(), 'Connected to ' + mySecret + ' (AES-256-GCM). Type /help for commands.');
+      if (identity && !identity.supported) {
+        appendSystem(nowHHMM(), 'Browser lacks native Ed25519; using ephemeral fingerprint (unverified).', 'warn');
+      }
+    }
+  }
+
+  async function handleRelayPacket(pkt, socket, myGen) {
+    if (myGen !== sessionGen || socket !== ws || !pkt || typeof pkt !== 'object') return;
+    var minute = formatTimestamp(pkt.time);
+
+    switch (pkt.type) {
+      case 'auth_challenge':
+        if (identity && identity.supported && identity.privateKey && pkt.nonce) {
+          try {
+            var sigBuf = await crypto.subtle.sign(
+              { name: 'Ed25519' },
+              identity.privateKey,
+              textEnc.encode('schat-auth-v1:' + pkt.nonce)
+            );
+            if (myGen !== sessionGen || socket !== ws) return;
+            sendRelay(socket, {
+              type: 'auth_proof',
+              pub: identity.pubB64,
+              sig: bytesToBase64(new Uint8Array(sigBuf))
+            });
+          } catch (e) {
+            appendSystem(minute, 'Identity signing failed in this browser.', 'err');
+          }
+        }
+        return;
+
+      case 'auth_ok':
+        updateServerCursor(pkt.time);
+        onSessionReady(socket, myGen);
+        return;
+
+      case 'error_close':
+        authFailed = true;
+        manualExit = true;
+        stopTimers();
+        closeSocket(false);
+        appendSystem(minute, pkt.text || 'Session closed by server.', 'err');
+        appendSystem(nowHHMM(), 'Keys wiped from memory. Press Enter to login again.');
+        wipeSecrets(false);
+        appState = 'closed_err';
+        updateHeader();
+        inputEl.value = '';
+        focusInput();
+        return;
+
+      case 'pong':
+        if (lastPingTs > 0) {
+          latencyMs = Math.max(1, Math.round(performance.now() - lastPingTs));
+        }
+        updateHeader();
+        return;
+
+      case 'cleared':
+        clearStream();
+        return;
+
+      case 'join_ok':
+        if (!pendingSecret || (pkt.room && pkt.room !== pendingRoomHash)) {
+          return;
+        }
+        mySecret = pendingSecret;
+        myRoomHash = pendingRoomHash;
+        aesKey = pendingAesKey;
+        pendingSecret = '';
+        pendingRoomHash = '';
+        pendingAesKey = null;
+        dmTarget = '';
+        lastServerTime = (pkt.time && !isNaN(Date.parse(pkt.time))) ? pkt.time : new Date().toISOString();
+        syncDMUI();
+        clearStream();
+        updateHeader();
+        appendSystem(minute, "Switched to encrypted channel '" + mySecret + "'.");
+        return;
+
+      case 'join_denied':
+        pendingSecret = '';
+        pendingRoomHash = '';
+        pendingAesKey = null;
+        appendSystem(minute, pkt.text || 'Channel switch denied.', 'err');
+        return;
+
+      case 'nick_ok':
+        if (pkt.name) {
+          if (dmTarget && dmTarget.toLowerCase() === pkt.name.toLowerCase()) {
+            dmTarget = '';
+            syncDMUI();
+          }
+          myName = pkt.name;
+          updateHeader();
+        }
+        return;
+
+      case 'system':
+        updateServerCursor(pkt.time);
+        appendSystem(minute, pkt.text || '');
+        return;
+
+      case 'dm': {
+        if (!aesKey) return;
+        var dmDec = await decryptPayload(pkt.text, aesKey);
+        if (myGen !== sessionGen || socket !== ws) return;
+        appendMessage({
+          kind: 'dm',
+          sender: pkt.user,
+          target: pkt.to,
+          text: dmDec.text,
+          minute: minute,
+          isErr: !dmDec.ok
+        });
+        return;
+      }
+
+      case 'chat':
+      case 'history': {
+        if (!aesKey) return;
+        updateServerCursor(pkt.time);
+        var msgDec = await decryptPayload(pkt.text, aesKey);
+        if (myGen !== sessionGen || socket !== ws) return;
+        appendMessage({
+          kind: pkt.type,
+          sender: pkt.user,
+          text: msgDec.text,
+          minute: minute,
+          isErr: !msgDec.ok
+        });
+        return;
+      }
+    }
+  }
+
+  function connectRelay() {
+    if (appState !== 'chat' || manualExit || authFailed || !identity || !myRoomHash) return;
+    if (reconnectTimer) {
+      clearTimeout(reconnectTimer);
+      reconnectTimer = null;
+    }
+    clearAuthTimer();
+    clearResumeTimer();
+    closeSocket(false);
+    sessionGen++;
+    var myGen = sessionGen;
+    connected = false;
+    latencyMs = 0;
+    lastServerSeen = 0;
+
+    var query = 'name=' + encodeURIComponent(myName) +
+                '&fp=' + encodeURIComponent(identity.fp) +
+                '&room=' + encodeURIComponent(myRoomHash) +
+                '&client=web' +
+                '&vis=' + encodeURIComponent(currentVis());
+    if (identity.supported) {
+      query += '&auth=1';
+    }
+    if (wasConnected && lastServerTime) {
+      query += '&since=' + encodeURIComponent(lastServerTime);
+    }
+
+    var socket;
+    try {
+      socket = new WebSocket(RELAY_URL + '?' + query);
+    } catch (e) {
+      scheduleReconnect();
+      return;
+    }
+
+    ws = socket;
+    updateHeader();
+
+    socket.onopen = function() {
+      if (myGen !== sessionGen || socket !== ws) return;
+      lastServerSeen = performance.now();
+      if (identity && identity.supported) {
+        updateHeader();
+        clearAuthTimer();
+        authWaitTimer = setTimeout(function() {
+          if (myGen === sessionGen && socket === ws && !connected) {
+            try { socket.close(4001, 'auth-timeout'); } catch (e) {}
+          }
+        }, 12000);
+      } else {
+        onSessionReady(socket, myGen);
+      }
+    };
+
+    socket.onmessage = function(event) {
+      if (myGen !== sessionGen || socket !== ws) return;
+      lastServerSeen = performance.now();
+      clearResumeTimer();
+      var pkt;
+      try {
+        pkt = JSON.parse(event.data);
+      } catch (e) {
+        return;
+      }
+      recvQueue = recvQueue.then(function() {
+        return handleRelayPacket(pkt, socket, myGen);
+      }).catch(function() {});
+    };
+
+    socket.onerror = function() {
+      // onclose handles retry cleanly
+    };
+
+    socket.onclose = function() {
+      if (myGen !== sessionGen || socket !== ws) return;
+      ws = null;
+      clearAuthTimer();
+      clearResumeTimer();
+      if (pingTimer) {
+        clearInterval(pingTimer);
+        pingTimer = null;
+      }
+      connected = false;
+      latencyMs = 0;
+      lastServerSeen = 0;
+      if (wasConnected && !lastServerTime) {
+        lastServerTime = new Date().toISOString();
+      }
+      pendingSecret = '';
+      pendingRoomHash = '';
+      pendingAesKey = null;
+      
+
+      if (manualExit || authFailed || appState !== 'chat') return;
+      updateHeader();
+      scheduleReconnect();
+    };
+  }
+
+  function scheduleReconnect() {
+    if (manualExit || authFailed || appState !== 'chat') return;
+    if (!offlineNotified) {
+      var msg = wasConnected
+        ? 'Connection lost. Reconnecting automatically...'
+        : 'Server unreachable (it may be waking up). Retrying automatically...';
+      appendSystem(nowHHMM(), msg, 'err');
+      offlineNotified = true;
+    }
+    var baseDelay = Math.min(30000, 3000 * Math.pow(2, reconnectAttempts));
+    var jitter = Math.round((Math.random() * 0.4 - 0.2) * baseDelay);
+    var delay = Math.max(2000, baseDelay + jitter);
+    if (reconnectAttempts < 4) reconnectAttempts++;
+    if (reconnectTimer) clearTimeout(reconnectTimer);
+    reconnectTimer = setTimeout(connectRelay, delay);
+  }
+
+  // ================= LOGIN FLOW =================
+  function showLoginIntro(bannerMsg) {
+    clearStream();
+    appState = 'login_user';
+    manualExit = false;
+    authFailed = false;
+    updateHeader();
+    appendSystem(nowHHMM(), 'SCHAT Secure Shell ' + APP_VERSION + ' (Web · Memory-Only)', 'accent');
+    appendSystem(nowHHMM(), 'Keys stay in tab RAM only and clear when you exit or close this tab.');
+    if (bannerMsg) {
+      appendSystem(nowHHMM(), bannerMsg, 'warn');
+    }
+    if (prefilledSecret) {
+      appendSystem(nowHHMM(), 'Invite room detected from URL hash (address bar cleared).');
+    }
+    appendSystem(nowHHMM(), 'Enter your username (or name@room) to begin:');
+    inputEl.value = '';
+    focusInput();
+  }
+
+  async function startSession(name, secret) {
+    var cleanName = (name || '').trim().slice(0, 20) || 'anon';
+    var cleanSecret = (secret || '').trim();
+    if (!cleanSecret || cleanSecret.toLowerCase() === 'new') {
+      cleanSecret = generateShortKey();
+    }
+
+    myName = cleanName;
+    mySecret = cleanSecret;
+    prefilledSecret = '';
+    lastServerTime = '';
+    manualExit = false;
+    authFailed = false;
+    wasConnected = false;
+    offlineNotified = false;
+    reconnectAttempts = 0;
+    sentHistory.length = 0;
+    histIdx = -1;
+    appState = 'chat';
+    clearStream();
+    updateHeader();
+    appendSystem(nowHHMM(), 'Generating ephemeral session identity in RAM...');
+
+    try {
+      identity = await createEphemeralIdentity();
+      var ch = await deriveChannel(mySecret);
+      if (appState !== 'chat' || manualExit) return;
+      myRoomHash = ch.roomHash;
+      aesKey = ch.aesKey;
+      appendSystem(nowHHMM(), 'Connecting to encrypted channel...');
+      connectRelay();
+      focusInput();
+    } catch (e) {
+      appendSystem(nowHHMM(), 'Failed to initialize Web Crypto session.', 'err');
+      wipeSecrets(false);
+      appState = 'closed_err';
+      updateHeader();
+    }
+  }
+
+  function exitAndWipe() {
+    manualExit = true;
+    wipeSecrets(true);
+    showLoginIntro('Session closed. In-memory keys wiped.');
+  }
+
+  // ================= COMMANDS & MESSAGING =================
+  async function handleChatInput(rawInput) {
+    var input = (rawInput || '').trim();
+    if (!input) return;
+    var minute = nowHHMM();
+
+    if (input.startsWith('@')) {
+      var dmParts = splitFirstToken(input);
+      var target = dmParts[0].slice(1);
+      var rawMsg = dmParts[1];
+      if (!target || !rawMsg) {
+        appendSystem(minute, !target ? 'Usage: @<user> <message>' : 'Type a message after @username to send a private DM.');
+        return;
+      }
+      if (!connected || !ws || !aesKey) {
+        appendSystem(minute, 'Offline — waiting for server to reconnect...', 'err');
+        return;
+      }
+      var curGen = sessionGen;
+      var curSock = ws;
+      var encDM = await encryptPayload(rawMsg, aesKey);
+      if (curGen !== sessionGen || curSock !== ws) return;
+      if (!sendRelay(curSock, { type: 'dm', to: target, text: encDM })) {
+        appendSystem(minute, 'Offline — waiting for server to reconnect...', 'err');
+      }
+      return;
+    }
+
+    if (input.startsWith('/')) {
+      var cmdParts = splitFirstToken(input);
+      var cmd = cmdParts[0].toLowerCase();
+      var afterCmd = cmdParts[1];
+
+      switch (cmd) {
+        case '/exit':
+        case '/quit':
+          exitAndWipe();
+          return;
+
+        case '/clear':
+        case '/cls':
+          clearStream();
+          appendSystem(minute, 'Screen cleared (local view only). Use /wipe to erase server history.');
+          return;
+
+        case '/help':
+          appendHelp();
+          return;
+
+        case '/key': {
+          var webBase = location.origin + location.pathname;
+          appendSystem(minute, 'Shareable Login (EXE): schat <friend>@' + mySecret);
+          appendSystem(minute, 'Web Invite Link: ' + webBase + '#' + mySecret);
+          appendSystem(minute, 'Note: Opening the Web Invite Link scrubs #key from the address bar.');
+          return;
+        }
+
+        case '/wipe':
+          if (!connected || !ws) {
+            appendSystem(minute, 'Offline — waiting for server to reconnect...', 'err');
+          } else {
+            sendRelay(ws, { type: 'wipe' });
+          }
+          return;
+
+        case '/users':
+          if (!connected || !ws) {
+            appendSystem(minute, 'Offline — waiting for server to reconnect...', 'err');
+          } else {
+            sendRelay(ws, { type: 'users' });
+          }
+          return;
+
+        case '/whois': {
+          var whoTarget = splitFirstToken(afterCmd)[0];
+          if (!whoTarget) {
+            appendSystem(minute, 'Usage: /whois <username>');
+          } else if (!connected || !ws) {
+            appendSystem(minute, 'Offline — waiting for server to reconnect...', 'err');
+          } else {
+            sendRelay(ws, { type: 'whois', target: whoTarget });
+          }
+          return;
+        }
+
+        case '/nick': {
+          var newName = splitFirstToken(afterCmd)[0];
+          if (!newName) {
+            appendSystem(minute, 'Usage: /nick <newname>');
+          } else if (!connected || !ws) {
+            appendSystem(minute, 'Offline — waiting for server to reconnect...', 'err');
+          } else {
+            sendRelay(ws, { type: 'nick', name: newName });
+          }
+          return;
+        }
+
+        case '/join': {
+          var nextSecret = splitFirstToken(afterCmd)[0];
+          if (!nextSecret) {
+            appendSystem(minute, 'Usage: /join <secret_key|new>');
+            return;
+          }
+          if (!connected || !ws) {
+            appendSystem(minute, 'Offline — waiting for server to reconnect...', 'err');
+            return;
+          }
+          if (nextSecret.toLowerCase() === 'new') {
+            nextSecret = generateShortKey();
+          }
+          var joinGen = sessionGen;
+          var joinSock = ws;
+          var nextCh = await deriveChannel(nextSecret);
+          if (joinGen !== sessionGen || joinSock !== ws || !connected) return;
+
+          pendingSecret = nextSecret;
+          pendingRoomHash = nextCh.roomHash;
+          pendingAesKey = nextCh.aesKey;
+
+          if (!sendRelay(joinSock, { type: 'join', room: nextCh.roomHash })) {
+            if (pendingRoomHash === nextCh.roomHash) {
+              pendingSecret = '';
+              pendingRoomHash = '';
+              pendingAesKey = null;
+            }
+            appendSystem(minute, 'Offline — waiting for server to reconnect...', 'err');
+          }
+          return;
+        }
+
+        case '/msg': {
+          var mp = splitFirstToken(afterCmd);
+          if (!mp[0] || !mp[1]) {
+            appendSystem(minute, 'Usage: @<user> <message>  or  /msg <user> <message>');
+            return;
+          }
+          if (!connected || !ws || !aesKey) {
+            appendSystem(minute, 'Offline — waiting for server to reconnect...', 'err');
+            return;
+          }
+          var mGen = sessionGen;
+          var mSock = ws;
+          var encMsg = await encryptPayload(mp[1], aesKey);
+          if (mGen !== sessionGen || mSock !== ws) return;
+          if (!sendRelay(mSock, { type: 'dm', to: mp[0], text: encMsg })) {
+            appendSystem(minute, 'Offline — waiting for server to reconnect...', 'err');
+          }
+          return;
+        }
+
+        default:
+          appendSystem(minute, 'Unknown command. Type /help');
+          return;
+      }
+    }
+
+    if (!connected || !ws || !aesKey) {
+      appendSystem(minute, 'Offline — waiting for server to reconnect...', 'err');
+      return;
+    }
+    var cGen = sessionGen;
+    var cSock = ws;
+    var encChat = await encryptPayload(input, aesKey);
+    if (cGen !== sessionGen || cSock !== ws) return;
+    if (!sendRelay(cSock, { type: 'chat', text: encChat })) {
+      appendSystem(minute, 'Offline — waiting for server to reconnect...', 'err');
+    }
+  }
+
+  function submitInput(rawVal, fromQuickCmd) {
+    if (appState === 'unsupported') return;
+
+    if (appState === 'closed_err') {
+      showLoginIntro();
+      return;
+    }
+
+    if (appState === 'login_user') {
+      var uRaw = (rawVal || '').trim();
+      var atIdx = uRaw.indexOf('@');
+      if (atIdx !== -1) {
+        var uName = uRaw.slice(0, atIdx).trim().slice(0, 20) || 'anon';
+        var uSecret = uRaw.slice(atIdx + 1).trim();
+        startSession(uName, uSecret);
+        return;
+      }
+      myName = uRaw.slice(0, 20) || 'anon';
+      appendSystem(nowHHMM(), 'login as: ' + myName);
+      if (prefilledSecret) {
+        appendSystem(nowHHMM(), 'secret key: ******** (from invite link)');
+        startSession(myName, prefilledSecret);
+        return;
+      }
+      appState = 'login_secret';
+      updateHeader();
+      appendSystem(nowHHMM(), "Enter secret key (or type 'new' to generate):");
+      inputEl.focus();
+      return;
+    }
+
+    if (appState === 'login_secret') {
+      var sRaw = (rawVal || '').trim();
+      appendSystem(nowHHMM(), sRaw && sRaw.toLowerCase() !== 'new' ? 'secret key: ********' : 'secret key: (generating new room key)');
+      startSession(myName, sRaw);
+      return;
+    }
+
+    // appState === 'chat'
+    var trimmed = (rawVal || '').trim();
+    if (!trimmed && !dmTarget) return;
+
+    var payloadText = trimmed;
+    if (trimmed.startsWith('/')) {
+      forceScrollNext = true;
+      payloadText = trimmed;
+    } else if (dmTarget && !fromQuickCmd) {
+      if (!trimmed) return;
+      payloadText = '@' + dmTarget + ' ' + trimmed;
+    } else {
+      var m = trimmed.match(/^@([^\s]+)\s+([\s\S]+)$/);
+      if (m) {
+        dmTarget = m[1];
+        syncDMUI();
+        payloadText = '@' + dmTarget + ' ' + m[2];
+      }
+    }
+
+    if (!fromQuickCmd && trimmed) {
+      sentHistory.push(trimmed);
+      if (sentHistory.length > 100) sentHistory.shift();
+      histIdx = sentHistory.length;
+    }
+
+    handleChatInput(payloadText);
+  }
+
+  // ================= EVENT LISTENERS =================
+  streamEl.addEventListener('click', function(e) {
+    var el = e.target;
+    while (el && el !== streamEl) {
+      if (el.dataset && el.dataset.peer) {
+        setStickyDM(el.dataset.peer);
+        return;
+      }
+      el = el.parentNode;
+    }
+  });
+
+  dmPillEl.addEventListener('click', clearStickyDM);
+
+  document.querySelector('.cmd-bar').addEventListener('mousedown', function(e) {
+    if (e.target.closest('button')) e.preventDefault();
+  });
+
+  document.querySelector('.cmd-bar').addEventListener('click', function(e) {
+    var btn = e.target.closest('button');
+    if (!btn || appState === 'unsupported') return;
+    var quick = btn.dataset.quick;
+    var fill = btn.dataset.fill;
+
+    if (appState !== 'chat') {
+      if (quick === '/help') appendHelp();
+      else if (quick === '/cls') clearStream();
+      else appendSystem(nowHHMM(), 'Login first to use ' + (quick || fill.trim()) + '.');
+      inputEl.focus();
+      return;
+    }
+
+    if (quick) {
+      submitInput(quick, true);
+      inputEl.focus();
+    } else if (fill) {
+      dmTarget = '';
+      inputEl.value = fill;
+      syncDMUI();
+      inputEl.focus();
+    }
+  });
+
+  togglePassBtn.addEventListener('mousedown', function(e) {
+    e.preventDefault();
+  });
+
+  togglePassBtn.addEventListener('click', function() {
+    if (appState !== 'login_secret') return;
+    var show = inputEl.type === 'password';
+    inputEl.type = show ? 'text' : 'password';
+    togglePassBtn.textContent = show ? 'hide' : 'show';
+    inputEl.focus();
+  });
+
+  sendBtn.addEventListener('mousedown', function(e) {
+    e.preventDefault();
+  });
+
+  sendBtn.addEventListener('click', function() {
+    var val = inputEl.value;
+    inputEl.value = '';
+    submitInput(val, false);
+    syncDMUI();
+    inputEl.focus();
+  });
+
+  inputEl.addEventListener('input', function() {
+    if (appState === 'chat' && !dmTarget && !isComposing) {
+      var m = inputEl.value.match(/^@([^\s]+)\s(.*)$/);
+      if (m) {
+        dmTarget = m[1];
+        inputEl.value = m[2];
+      }
+    }
+    syncDMUI();
+  });
+
+  inputEl.addEventListener('compositionstart', function() {
+    isComposing = true;
+  });
+
+  inputEl.addEventListener('compositionend', function() {
+    isComposing = false;
+    syncDMUI();
+  });
+
+  inputEl.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape' && appState === 'chat') {
+      dmTarget = '';
+      inputEl.value = '';
+      syncDMUI();
+      e.preventDefault();
+      return;
+    }
+
+    if (e.key === 'Backspace' && appState === 'chat' && dmTarget && inputEl.selectionStart === 0 && inputEl.selectionEnd === 0) {
+      var prevUser = dmTarget;
+      dmTarget = '';
+      inputEl.value = '@' + prevUser + inputEl.value;
+      syncDMUI();
+      inputEl.setSelectionRange(prevUser.length + 1, prevUser.length + 1);
+      e.preventDefault();
+      return;
+    }
+
+    if (e.key === 'Enter' && !isComposing && !e.isComposing) {
+      e.preventDefault();
+      var val = inputEl.value;
+      inputEl.value = '';
+      submitInput(val, false);
+      syncDMUI();
+      return;
+    }
+
+    if (appState === 'chat' && e.key === 'ArrowUp' && !isComposing) {
+      if (sentHistory.length > 0 && histIdx > 0) {
+        histIdx--;
+        inputEl.value = sentHistory[histIdx];
+        syncDMUI();
+        setTimeout(function() {
+          inputEl.setSelectionRange(inputEl.value.length, inputEl.value.length);
+        }, 0);
+      }
+      e.preventDefault();
+    } else if (appState === 'chat' && e.key === 'ArrowDown' && !isComposing) {
+      if (histIdx < sentHistory.length - 1) {
+        histIdx++;
+        inputEl.value = sentHistory[histIdx];
+      } else {
+        histIdx = sentHistory.length;
+        inputEl.value = '';
+      }
+      syncDMUI();
+      e.preventDefault();
+    }
+  });
+
+  document.addEventListener('mouseup', function(e) {
+    if (!finePointer) return;
+    if (e.target.closest('button, .dm-pill, [data-peer], input')) return;
+    var sel = window.getSelection();
+    if (!sel || sel.toString().length === 0) {
+      inputEl.focus();
+    }
+  });
+
+  // Tab hidden/visible ပြောင်းချိန် server grace timeout အသိပေးခြင်းနှင့် ပြန်ဝင်လာချိန် ချက်ချင်း probe စစ်ခြင်း
+  document.addEventListener('visibilitychange', function() {
+    if (appState !== 'chat' || manualExit || authFailed) return;
+
+    if (document.visibilityState === 'hidden') {
+      clearResumeTimer();
+      if (connected && ws && ws.readyState === WebSocket.OPEN) {
+        sendRelay(ws, { type: 'vis', state: 'hidden' });
+      }
+      return;
+    }
+
+    if (document.visibilityState === 'visible') {
+      if (!connected && (!ws || ws.readyState === WebSocket.CLOSED)) {
+        if (reconnectTimer) {
+          clearTimeout(reconnectTimer);
+          reconnectTimer = null;
+        }
+        reconnectAttempts = 0;
+        connectRelay();
+      } else if (connected && ws && ws.readyState === WebSocket.OPEN) {
+        var sentAt = performance.now();
+        lastPingTs = sentAt;
+        sendRelay(ws, { type: 'ping', vis: 'visible' });
+        clearResumeTimer();
+        var curSock = ws;
+        var curGen = sessionGen;
+        resumeTimer = setTimeout(function() {
+          resumeTimer = null;
+          if (curGen === sessionGen && curSock === ws && connected && lastServerSeen < sentAt) {
+            try { curSock.close(4000, 'resume-timeout'); } catch (e) {}
+          }
+        }, 5000);
+      }
+    }
+  });
+
+  function onTabExit() {
+    if (unloaded) return;
+    unloaded = true;
+    wipeSecrets(true);
+  }
+
+  window.addEventListener('beforeunload', onTabExit);
+  window.addEventListener('pagehide', onTabExit);
+  window.addEventListener('pageshow', function(e) {
+    if (e.persisted) {
+      unloaded = false;
+      showLoginIntro();
+    }
+  });
+
+  // ================= BOOTSTRAP =================
+  function consumeUrlHash() {
+    var raw = (location.hash || '').replace(/^#/, '');
+    if (!raw) return null;
+    try {
+      history.replaceState(null, '', location.pathname + location.search);
+    } catch (e) {}
+
+    var decoded;
+    try {
+      decoded = decodeURIComponent(raw);
+    } catch (e) {
+      decoded = raw;
+    }
+    decoded = decoded.trim();
+    if (!decoded) return null;
+
+    var atIdx = decoded.indexOf('@');
+    if (atIdx !== -1) {
+      return {
+        name: decoded.slice(0, atIdx).trim().slice(0, 20) || 'anon',
+        secret: decoded.slice(atIdx + 1).trim()
+      };
+    }
+    return { name: '', secret: decoded };
+  }
+
+  if (!window.crypto || !window.crypto.subtle || !textEnc || !textDec) {
+    appState = 'unsupported';
+    updateHeader();
+    appendSystem(nowHHMM(), 'Web Crypto API requires HTTPS (or localhost). Open this page over https://.', 'err');
+    return;
+  }
+
+  var hashLogin = consumeUrlHash();
+  if (hashLogin && hashLogin.name) {
+    startSession(hashLogin.name, hashLogin.secret);
+  } else {
+    if (hashLogin && hashLogin.secret) {
+      prefilledSecret = hashLogin.secret.toLowerCase() === 'new' ? generateShortKey() : hashLogin.secret;
+    }
+    showLoginIntro();
+  }
+})();
+</script>
+</body>
+</html>
